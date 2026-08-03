@@ -1,0 +1,7 @@
+pdfplumber>=0.11     # deterministic blank/checkbox detection (geometry only)
+pypdf>=6.0           # AcroForm field injection + filling
+reportlab>=4.0       # demo-form generation only (pipeline/demo.py)
+fastapi>=0.115       # HTTP skin (api/ only — pipeline/ must never import it)
+uvicorn>=0.30        # ASGI server
+python-multipart>=0.0.9  # multipart uploads
+pytest>=8.0          # tests

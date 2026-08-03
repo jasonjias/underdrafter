@@ -1,0 +1,8 @@
+[project]
+name = "underdrafter"
+version = "0.1.0"
+description = "Stateless BYOF PDF filling: FastAPI skin (api) + deterministic engine (pipeline)"
+requires-python = ">=3.11"
+
+[tool.setuptools]
+packages = ["api", "pipeline"]
