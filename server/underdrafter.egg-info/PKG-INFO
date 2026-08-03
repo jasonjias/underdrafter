@@ -1,5 +1,0 @@
-Metadata-Version: 2.4
-Name: underdrafter
-Version: 0.1.0
-Summary: Stateless BYOF PDF filling: FastAPI skin (api) + deterministic engine (pipeline)
-Requires-Python: >=3.11
