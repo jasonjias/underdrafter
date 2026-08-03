@@ -37,10 +37,14 @@ Two loops:
 ## Layout
 
 ```
+web/          Next.js app → Vercel: landing, auth (Supabase, env-gated),
+              dashboard (map editor coming online)
 server/
   api/        stateless FastAPI skin — knows HTTP, never touches disk
   pipeline/   pure engine — detect, inject, fill, integrity, tabs, merge
 ```
+
+Run both locally with `./run.sh` (API :8000 + web :3000).
 
 `pipeline/` never imports `api/` or FastAPI; it is importable and testable
 with no web layer installed.
