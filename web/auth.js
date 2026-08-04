@@ -7,15 +7,19 @@ import Google from "next-auth/providers/google";
  * registered, and the app runs in open dev mode (middleware doesn't gate,
  * /api/token hands out a dev identity, the API runs open too).
  */
-export const authEnabled = Boolean(
-  process.env.AUTH_SECRET && process.env.AUTH_GOOGLE_ID
-);
+// trim() everywhere: env values pasted into dashboards routinely pick up
+// trailing newlines, and Google rejects "id\n" as an unknown client.
+const env = (k) => process.env[k]?.trim() || undefined;
+
+export const authEnabled = Boolean(env("AUTH_SECRET") && env("AUTH_GOOGLE_ID"));
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
-  secret: process.env.AUTH_SECRET ?? "dev-secret-not-for-production",
+  secret: env("AUTH_SECRET") ?? "dev-secret-not-for-production",
   session: { strategy: "jwt" },
-  providers: authEnabled ? [Google] : [],
+  providers: authEnabled
+    ? [Google({ clientId: env("AUTH_GOOGLE_ID"), clientSecret: env("AUTH_GOOGLE_SECRET") })]
+    : [],
   callbacks: {
     jwt({ token, profile }) {
       if (profile?.sub) token.sub = profile.sub; // stable Google user id

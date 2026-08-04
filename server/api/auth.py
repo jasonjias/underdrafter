@@ -19,7 +19,7 @@ DEV_USER = {"sub": "dev-local", "email": "dev@localhost", "name": "Dev User"}
 
 
 def _secret() -> str | None:
-    return os.environ.get("API_JWT_SECRET")
+    return os.environ.get("API_JWT_SECRET", "").strip() or None
 
 
 def require_user(request: Request) -> dict:

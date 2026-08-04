@@ -20,7 +20,7 @@ export async function GET() {
   if (!session?.user?.email) {
     return Response.json({ error: "not signed in" }, { status: 401 });
   }
-  const secret = process.env.API_JWT_SECRET;
+  const secret = process.env.API_JWT_SECRET?.trim();
   if (!secret) {
     return Response.json({ error: "API_JWT_SECRET not configured" }, { status: 500 });
   }
