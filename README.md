@@ -37,14 +37,22 @@ Two loops:
 ## Layout
 
 ```
-web/          Next.js app → Vercel: landing, auth (Supabase, env-gated),
+web/          Next.js app → Vercel: landing, Google sign-in (Auth.js),
               dashboard (map editor coming online)
 server/
-  api/        stateless FastAPI skin — knows HTTP, never touches disk
+  api/        FastAPI skin — auth, maps CRUD, tier enforcement, fills
   pipeline/   pure engine — detect, inject, fill, integrity, tabs, merge
+  data/       one SQLite file: accounts, maps, tiers, usage [gitignored]
 ```
 
 Run both locally with `./run.sh` (API :8000 + web :3000).
+
+**Auth & state:** Google OAuth is handled by Auth.js inside the web app;
+the web deployment mints short-lived HS256 tokens (shared `API_JWT_SECRET`)
+that the API verifies. The API's only state is one SQLite database — users,
+subscriptions, portable maps, and monthly fill counters. Documents are
+never stored anywhere. With no `API_JWT_SECRET` set, everything runs in
+open dev mode as a local user.
 
 `pipeline/` never imports `api/` or FastAPI; it is importable and testable
 with no web layer installed.
@@ -71,7 +79,8 @@ curl -s -X POST localhost:8000/fill \
 
 ## Roadmap
 
-- Accounts + tiers (Supabase auth, server-side enforcement)
+- ✅ Accounts + tiers — SQLite store, HS256 auth, server-side template/fill caps
+- Auth.js wiring in web/ (Google sign-in + API token minting)
 - Stripe subscriptions (hosted Checkout + Customer Portal, webhook-driven)
 - Map editor UI (upload → review detected fields → freeze map)
 - DocuSign handoff (user's own account via OAuth; envelopes bill to them)
