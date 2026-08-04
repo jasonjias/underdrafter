@@ -1,36 +1,51 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSupabase, authEnabled } from "./supabase/client";
+import { signOut as authSignOut } from "next-auth/react";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-/** Shared auth-aware API access: token handling, sign-out, readiness gate. */
+/**
+ * Shared auth-aware API access. Fetches a short-lived bearer token from
+ * /api/token (minted by the web deployment, verified by the API), caches it
+ * until near expiry, and attaches it to every API call. In open dev mode
+ * /api/token returns a null token and the API accepts bare requests.
+ */
 export function useApi() {
   const [userEmail, setUserEmail] = useState(null);
-  const [authReady, setAuthReady] = useState(!authEnabled);
-  const tokenRef = useRef(null);
+  const [authReady, setAuthReady] = useState(false);
+  const tokenRef = useRef({ token: null, expiresAt: 0 });
+
+  const getToken = useCallback(async () => {
+    const cached = tokenRef.current;
+    if (Date.now() < cached.expiresAt - 30_000) return cached.token;
+    const r = await fetch("/api/token");
+    if (!r.ok) {
+      if (r.status === 401) window.location.href = "/login";
+      return null;
+    }
+    const body = await r.json();
+    tokenRef.current = {
+      token: body.token,
+      expiresAt: Date.now() + (body.expiresIn ?? 600) * 1000,
+    };
+    setUserEmail(body.user?.email ?? null);
+    return body.token;
+  }, []);
 
   useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      tokenRef.current = data.session?.access_token ?? null;
-      setUserEmail(data.session?.user?.email ?? null);
-      setAuthReady(true);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      tokenRef.current = session?.access_token ?? null;
-      setUserEmail(session?.user?.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
+    getToken().finally(() => setAuthReady(true));
+  }, [getToken]);
 
-  const api = useCallback((path, init = {}) => {
-    const headers = { ...(init.headers || {}) };
-    if (tokenRef.current) headers.Authorization = `Bearer ${tokenRef.current}`;
-    return fetch(`${API}${path}`, { ...init, headers });
-  }, []);
+  const api = useCallback(
+    async (path, init = {}) => {
+      const headers = { ...(init.headers || {}) };
+      const token = await getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      return fetch(`${API}${path}`, { ...init, headers });
+    },
+    [getToken]
+  );
 
   // json helper that treats non-OK as errors
   const apiJson = useCallback(
@@ -43,9 +58,7 @@ export function useApi() {
   );
 
   const signOut = useCallback(async () => {
-    const supabase = getSupabase();
-    if (supabase) await supabase.auth.signOut();
-    window.location.href = "/";
+    await authSignOut({ callbackUrl: "/" });
   }, []);
 
   return { api, apiJson, authReady, userEmail, signOut };
