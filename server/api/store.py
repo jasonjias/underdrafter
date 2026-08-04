@@ -94,6 +94,33 @@ def get_tier(user_id: str) -> str:
     return row["tier"] if row else "free"
 
 
+def get_subscription(user_id: str) -> dict | None:
+    with _connect() as c:
+        row = c.execute(
+            "select * from subscriptions where user_id=?", (user_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def set_customer(user_id: str, stripe_customer_id: str) -> None:
+    with _connect() as c:
+        c.execute(
+            "insert into subscriptions(user_id, stripe_customer_id, updated_at) values(?,?,?) "
+            "on conflict(user_id) do update set stripe_customer_id=excluded.stripe_customer_id, "
+            "updated_at=excluded.updated_at",
+            (user_id, stripe_customer_id, _now()),
+        )
+
+
+def user_by_customer(stripe_customer_id: str) -> str | None:
+    with _connect() as c:
+        row = c.execute(
+            "select user_id from subscriptions where stripe_customer_id=?",
+            (stripe_customer_id,),
+        ).fetchone()
+    return row["user_id"] if row else None
+
+
 def set_subscription(user_id: str, *, tier: str, status: str,
                      stripe_customer_id: str | None = None,
                      period_end: int | None = None) -> None:

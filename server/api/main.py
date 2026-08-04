@@ -21,11 +21,12 @@ from pipeline import fill as fill_mod
 from pipeline import inject as inject_mod
 from pipeline import integrity
 
-from . import auth, store, tiers
+from . import auth, billing, store, tiers
 
 MAX_BYTES = 25 * 1024 * 1024  # 25MB upload ceiling
 
 app = FastAPI(title="UnderDrafter", version="0.1.0")
+app.include_router(billing.router)
 _origins = os.environ.get("CORS_ORIGINS", "http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
