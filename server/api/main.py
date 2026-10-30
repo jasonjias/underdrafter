@@ -7,14 +7,17 @@ store (accounts, maps, tiers, usage) — see store.py.
 
 pipeline/ never imports this package; the dependency arrow is one-way.
 """
+import atexit
 import io
 import json
 import os
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from posthog import Posthog
 
 from pipeline import detect as detect_mod
 from pipeline import fill as fill_mod
@@ -22,10 +25,44 @@ from pipeline import inject as inject_mod
 from pipeline import integrity
 
 from . import auth, billing, store, tiers
+from .config import get_settings
 
 MAX_BYTES = 25 * 1024 * 1024  # 25MB upload ceiling
 
-app = FastAPI(title="UnderDrafter", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize and flush the shared PostHog client."""
+    settings = get_settings()
+    posthog_client = None
+
+    if settings.posthog_project_token and settings.posthog_host:
+        posthog_client = Posthog(
+            settings.posthog_project_token,
+            host=settings.posthog_host,
+            enable_exception_autocapture=True,
+        )
+        app.state.posthog_client = posthog_client
+        atexit.register(posthog_client.shutdown)
+    elif settings.debug:
+        missing_key = (
+            "POSTHOG_PROJECT_TOKEN"
+            if not settings.posthog_project_token
+            else "POSTHOG_HOST"
+        )
+        raise RuntimeError(
+            f"{missing_key} variable required by PostHog is missing or un-configured, "
+            f"this causes events to be silently missed. This error stops appearing "
+            f"once {missing_key} is configured"
+        )
+
+    yield
+
+    if posthog_client:
+        posthog_client.shutdown()
+
+
+app = FastAPI(title="UnderDrafter", version="0.1.0", lifespan=lifespan)
 app.include_router(billing.router)
 _origins = os.environ.get("CORS_ORIGINS", "http://localhost:3000")
 app.add_middleware(

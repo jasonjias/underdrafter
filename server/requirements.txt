@@ -8,3 +8,5 @@ PyJWT>=2.8           # API bearer-token verification (api/auth.py)
 pytest>=8.0          # tests
 httpx>=0.27          # FastAPI TestClient
 stripe>=10.0         # billing (api/billing.py, env-gated)
+posthog>=3.0         # server-side product analytics
+pydantic-settings>=2.0  # cached environment-backed application settings
